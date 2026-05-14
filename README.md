@@ -1,6 +1,6 @@
 # 🌫️ 迷雾村庄 · AI原生探索
 
-> 一个基于 Phaser 3 的像素风俯视角村庄探索游戏，支持 AI 驱动的 NPC 对话
+> 一个基于 Phaser 3 的像素风俯视角村庄探索游戏，支持 LLM API 驱动的 NPC 对话
 
 ## 🎮 在线体验
 
@@ -10,9 +10,14 @@ python3 -m http.server 8080
 ```
 然后访问 `http://localhost:8080/`
 
+如需 LLM API 代理（解决浏览器跨域限制），使用附带的代理服务器：
+```bash
+python3 proxy_server.py 8080 .
+```
+
 ## ✨ 特性
 
-- **AI 驱动 NPC**：接入 LLM API（兼容 OpenAI 格式），NPC 对话由大模型驱动，每个角色有独立人设
+- **LLM 驱动 NPC**：支持接入兼容 OpenAI 格式的 LLM API，NPC 对话由大模型驱动，每个角色有独立人设
 - **本地 Fallback**：无 API 时也能完整游玩，每个 NPC 有 90+ 条预设对话，按关键词匹配+好感度分层
 - **5 个个性 NPC**：格罗姆（暴躁铁匠）、月影（神秘药师）、老陈（焦虑村长）、阿花（热情酒馆老板）、无名（冷漠旅人）
 - **完整任务链**：5 个主线任务，从探索到解诅咒，有清晰的开始→过程→结局
@@ -39,10 +44,9 @@ python3 -m http.server 8080
 
 ## 🤖 配置 LLM API（可选）
 
-点击标题页"设置 LLM API"按钮，填入：
-- **API URL**：兼容 OpenAI 格式的接口地址
-- **API Key**：你的密钥
-- **Model**：模型名称
+点击标题页"设置 LLM API"按钮，填入 API URL、API Key、Model 即可。
+
+需通过 `proxy_server.py` 启动服务以解决浏览器跨域限制，API 请求会经由本地代理转发。
 
 不配置也能完整游玩（使用本地预设对话）。
 
@@ -58,7 +62,8 @@ python3 -m http.server 8080
 ## 📁 文件结构
 
 ```
-├── index.html                        # 游戏主文件（单文件，~60KB）
+├── index.html                        # 游戏主文件（单文件，~65KB）
+├── proxy_server.py                   # LLM API 代理服务器（解决 CORS）
 ├── village_exploration_prompt.md      # 生成模板用的提示词（含踩坑记录）
 └── README.md
 ```
@@ -68,7 +73,7 @@ python3 -m http.server 8080
 - **Phaser 3.60.0** — 游戏引擎
 - **Canvas2D API** — 程序化纹理生成（不使用 Phaser graphics.generateTexture，避免 WebGL 颜色格式 bug）
 - **Web Audio API** — 音效合成
-- **OpenAI-compatible API** — LLM 对话接口
+- **LLM API 代理** — 本地代理转发，解决浏览器 CORS 跨域限制
 
 ## ⚠️ 开发踩坑记录
 
@@ -79,6 +84,7 @@ python3 -m http.server 8080
 3. **NPC 必须放在可通行 tile 上**，放建筑内部玩家走不到
 4. **`sendDialog()` 里变量名 `npc` vs `currentNpc` 不一致**会导致 JS 崩溃，物品永远给不了
 5. **本地 fallback 必须根据玩家输入关键词匹配回复**，否则驴唇不对马嘴
+6. **浏览器直接调用 LLM API 会被 CORS 拦截** → 必须通过本地代理服务器转发
 
 ## 📄 License
 

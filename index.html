@@ -66,11 +66,11 @@ canvas{display:block;image-rendering:pixelated}
   <div id="api-config">
     <h3>⚙️ LLM API 配置</h3>
     <label>API URL</label>
-    <input id="api-url" value="https://api.openai.com/v1/chat/completions">
+    <input id="api-url" value="">
     <label>API Key</label>
     <input id="api-key" type="password" placeholder="sk-...">
     <label>Model</label>
-    <input id="api-model" value="gpt-4o-mini">
+    <input id="api-model" value="">
     <div class="btn-row">
       <button class="btn" onclick="saveApiConfig()" style="padding:6px 16px;font-size:12px">保存</button>
       <button class="btn" onclick="toggleApiConfig()" style="padding:6px 16px;font-size:12px">取消</button>
@@ -123,7 +123,7 @@ canvas{display:block;image-rendering:pixelated}
 <script>
 // ============ 常量配置 ============
 const W=960,H=544,TILE=32,COLS=30,ROWS=17;
-let LLM_API_URL='',LLM_API_KEY='',LLM_MODEL='gpt-4o-mini';
+let LLM_API_URL='',LLM_API_KEY='',LLM_MODEL='';
 
 // ============ 地图数据 ============
 // 0=草地 1=小路 2=墙 3=门 4=水 5=树 6=家具
@@ -331,14 +331,20 @@ ${this.knowledge.map((k,i)=>`${i+1}. ${k}`).join('\n')}
     return{dialogue:r,mood:this.mood,relationshipChange:1};
   }
     try{
-      const resp=await fetch(LLM_API_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${LLM_API_KEY}`},body:JSON.stringify({model:LLM_MODEL,messages,temperature:0.8,max_tokens:200,response_format:{type:'json_object'}})});
+      // 通过本地代理服务器转发，避免浏览器CORS跨域限制
+      const resp=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_url:LLM_API_URL,api_key:LLM_API_KEY,body:{model:LLM_MODEL,messages,temperature:0.8,max_tokens:200}})});
       const data=await resp.json();
-      const c=JSON.parse(data.choices[0].message.content);
+      if(data.error){console.warn('[LLM Proxy Error]',data.error);const r=this.localFallback(msg);return{dialogue:r,mood:this.mood,relationshipChange:0};}
+      let raw=data.choices[0].message.content||'';
+      // 从回复中提取JSON（兼容thinking模型可能带推理文本）
+      const jsonMatch=raw.match(/\{[\s\S]*\}/);
+      if(!jsonMatch){console.warn('[LLM] No JSON in response:',raw.substring(0,100));const r=this.localFallback(msg);return{dialogue:r,mood:this.mood,relationshipChange:0};}
+      const c=JSON.parse(jsonMatch[0]);
       this.relationship=Math.max(0,Math.min(100,this.relationship+(c.relationshipChange||0)));
       this.mood=c.mood||this.mood;
       this.conversationHistory.push({role:'assistant',content:JSON.stringify(c)});
       return c;
-    }catch(e){const r=this.localFallback(msg);return{dialogue:r,mood:this.mood,relationshipChange:0};}
+    }catch(e){console.warn('[LLM Chat Error]',e);const r=this.localFallback(msg);return{dialogue:r,mood:this.mood,relationshipChange:0};}
   }
   localFallback(msg){
     const qp=gameState.questProgress;
