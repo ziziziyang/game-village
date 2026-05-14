@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>迷雾村庄 · AI原生探索</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#1a1a2e;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:'Courier New',monospace;overflow:hidden}
+#game-container{position:relative}
+canvas{display:block;image-rendering:pixelated}
+#title-screen{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(20,20,40,0.95);z-index:100;color:#e0d8c0}
+#title-screen h1{font-size:28px;color:#c8b87a;text-shadow:2px 2px 0 #3a2a1a;margin-bottom:8px;letter-spacing:4px}
+#title-screen h2{font-size:14px;color:#8a7a5a;margin-bottom:30px}
+#title-screen .subtitle{font-size:11px;color:#6a6a5a;margin-bottom:20px;font-style:italic}
+.btn{padding:10px 30px;margin:6px;font-size:14px;font-family:'Courier New',monospace;background:#3a2a1a;color:#c8b87a;border:2px solid #6a5a3a;cursor:pointer;letter-spacing:2px;transition:all .2s}
+.btn:hover{background:#5a4a2a;color:#f0e8c0;border-color:#c8b87a}
+#api-config{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#2a2a3a;border:2px solid #6a5a3a;padding:20px;z-index:200;color:#c8b87a;border-radius:4px;min-width:360px}
+#api-config h3{margin-bottom:12px;color:#e0d8c0;font-size:14px}
+#api-config label{display:block;margin:8px 0 4px;font-size:11px;color:#8a7a5a}
+#api-config input{width:100%;padding:6px 8px;background:#1a1a2e;border:1px solid #5a5a4a;color:#c8b87a;font-family:'Courier New',monospace;font-size:12px}
+#api-config .btn-row{margin-top:14px;text-align:right}
+#dialog-box{display:none;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:92%;background:rgba(20,18,30,0.95);border:2px solid #6a5a3a;border-radius:6px;padding:12px;z-index:50;color:#e0d8c0}
+#dialog-header{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #3a3a4a}
+#npc-portrait{width:32px;height:32px;border:1px solid #6a5a3a;image-rendering:pixelated}
+#npc-name{font-size:13px;color:#c8b87a;font-weight:bold}
+#relation-bar{flex:1;height:8px;background:#2a2a3a;border:1px solid #5a5a4a;margin:0 8px}
+#relation-fill{height:100%;background:linear-gradient(90deg,#c0392b,#e67e22,#27ae60);transition:width .3s}
+#relation-text{font-size:10px;color:#8a7a5a;min-width:28px;text-align:right}
+#dialog-text{font-size:12px;line-height:1.6;min-height:36px;margin-bottom:8px;white-space:pre-wrap}
+#dialog-input-row{display:flex;gap:6px;margin-bottom:6px}
+#dialog-input{flex:1;padding:6px 8px;background:#1a1a2e;border:1px solid #5a5a4a;color:#e0d8c0;font-family:'Courier New',monospace;font-size:12px}
+#dialog-input:focus{outline:none;border-color:#c8b87a}
+.dialog-btn{padding:4px 10px;font-size:11px;font-family:'Courier New',monospace;background:#3a2a1a;color:#c8b87a;border:1px solid #5a5a3a;cursor:pointer}
+.dialog-btn:hover{background:#5a4a2a}
+#quick-replies{display:flex;gap:4px;flex-wrap:wrap}
+.quick-reply{padding:3px 8px;font-size:10px;font-family:'Courier New',monospace;background:#2a2a3a;color:#8a9aaa;border:1px solid #4a4a5a;cursor:pointer;border-radius:3px}
+.quick-reply:hover{background:#3a3a5a;color:#c8d8e0}
+#interact-hint{display:none;position:absolute;padding:4px 12px;background:rgba(20,18,30,0.85);color:#c8b87a;font-size:11px;border:1px solid #5a5a3a;border-radius:3px;z-index:40;pointer-events:none}
+#hud{position:absolute;top:0;left:0;width:100%;display:flex;justify-content:space-between;padding:6px 12px;background:rgba(20,18,30,0.7);z-index:30;color:#c8b87a;font-size:11px;pointer-events:none}
+#hud>div{pointer-events:auto}
+.hud-item{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
+#inventory-bar{position:absolute;top:28px;right:100px;display:flex;gap:3px;z-index:30}
+.inv-slot{width:28px;height:28px;background:rgba(20,18,30,0.8);border:1px solid #5a5a3a;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;image-rendering:pixelated}
+.inv-slot:hover{border-color:#c8b87a}
+#quest-panel{display:none;position:absolute;top:36px;left:8px;width:240px;background:rgba(20,18,30,0.9);border:1px solid #5a5a3a;border-radius:4px;padding:8px;z-index:35;color:#c8b87a;font-size:11px;max-height:200px;overflow-y:auto}
+#quest-panel h4{color:#e0d8c0;margin-bottom:6px;font-size:12px}
+.quest-item{padding:3px 0;border-bottom:1px solid #2a2a3a}
+.quest-item.active{color:#e0d8c0}
+.quest-item.done{color:#5a5a4a;text-decoration:line-through}
+#minimap{position:absolute;top:30px;right:8px;width:90px;height:51px;background:rgba(20,18,30,0.7);border:1px solid #5a5a3a;z-index:30;image-rendering:pixelated}
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <div id="title-screen">
+    <h1>🌫️ 迷雾村庄</h1>
+    <h2>AI原生探索</h2>
+    <div class="subtitle">Village Exploration · AI-Native Game</div>
+    <button class="btn" onclick="startGame()">开始探索</button>
+    <button class="btn" onclick="toggleApiConfig()">设置 LLM API</button>
+  </div>
+
+  <div id="api-config">
+    <h3>⚙️ LLM API 配置</h3>
+    <label>API URL</label>
+    <input id="api-url" value="https://api.openai.com/v1/chat/completions">
+    <label>API Key</label>
+    <input id="api-key" type="password" placeholder="sk-...">
+    <label>Model</label>
+    <input id="api-model" value="gpt-4o-mini">
+    <div class="btn-row">
+      <button class="btn" onclick="saveApiConfig()" style="padding:6px 16px;font-size:12px">保存</button>
+      <button class="btn" onclick="toggleApiConfig()" style="padding:6px 16px;font-size:12px">取消</button>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div>
+      <span class="hud-item">💰 <span id="hud-gold">0</span></span>
+      <span class="hud-item">📋 <span id="hud-quest">0/5</span></span>
+      <span class="hud-item">🔍 <span id="hud-clues">0</span></span>
+    </div>
+    <div>
+      <span class="hud-item" style="cursor:pointer" onclick="toggleQuestPanel()">📋 任务</span>
+    </div>
+  </div>
+
+  <div id="quest-panel">
+    <h4>📋 任务列表</h4>
+    <div id="quest-list"></div>
+  </div>
+
+  <canvas id="minimap" width="90" height="51"></canvas>
+
+  <div id="inventory-bar"></div>
+
+  <div id="dialog-box">
+    <div id="dialog-header">
+      <canvas id="npc-portrait" width="32" height="32"></canvas>
+      <span id="npc-name">???</span>
+      <div id="relation-bar"><div id="relation-fill" style="width:50%"></div></div>
+      <span id="relation-text">50</span>
+    </div>
+    <div id="dialog-text"></div>
+    <div id="dialog-input-row">
+      <input id="dialog-input" placeholder="输入对话... (Enter发送)" autocomplete="off">
+      <button class="dialog-btn" onclick="sendDialog()">发送</button>
+      <button class="dialog-btn" onclick="giftItem()">🎁送礼</button>
+      <button class="dialog-btn" onclick="closeDialog()">离开</button>
+    </div>
+    <div id="quick-replies"></div>
+  </div>
+
+  <div id="interact-hint">按 E 交互</div>
+  <div id="quest-arrow" style="display:none;position:absolute;color:#c8b87a;font-size:18px;z-index:38;pointer-events:none;text-shadow:0 0 8px #c8b87a">⬇</div>
+  <div id="npc-hint" style="display:none;position:absolute;padding:2px 6px;background:rgba(20,18,30,0.85);color:#8aaa8a;font-size:9px;border:1px solid #5a5a3a;border-radius:3px;z-index:39;pointer-events:none"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+<script>
+// ============ 常量配置 ============
+const W=960,H=544,TILE=32,COLS=30,ROWS=17;
+let LLM_API_URL='',LLM_API_KEY='',LLM_MODEL='gpt-4o-mini';
+
+// ============ 地图数据 ============
+// 0=草地 1=小路 2=墙 3=门 4=水 5=树 6=家具
+const MAP=[
+  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],
+  [5,5,0,0,0,5,0,0,2,2,0,5,0,0,0,5,0,0,0,0,5,0,0,0,0,5,0,0,5,5],
+  [5,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5],
+  [5,0,0,0,0,1,0,0,2,2,0,0,1,0,0,1,1,1,1,1,0,0,1,0,0,0,0,0,0,5],
+  [5,0,0,0,0,1,0,0,3,3,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,5],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [5,0,0,0,0,1,0,4,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,1,0,0,0,5],
+  [5,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,1,0,0,0,5],
+  [5,0,0,0,0,1,0,2,2,2,1,1,0,0,2,2,2,2,2,1,1,0,0,0,0,1,0,0,0,5],
+  [5,0,0,0,0,1,0,2,6,2,1,1,0,0,2,6,0,0,2,1,1,0,0,2,2,1,0,0,0,5],
+  [5,0,0,0,0,1,0,3,6,3,1,1,0,0,3,6,0,0,3,1,1,0,0,2,2,1,0,0,0,5],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [5,0,0,0,0,1,0,2,2,0,0,1,0,0,2,2,5,2,1,0,0,0,0,0,0,1,0,0,0,5],
+  [5,0,0,0,0,1,0,3,3,0,0,1,0,0,2,2,5,2,1,0,0,0,0,0,0,1,0,0,0,5],
+  [5,0,0,0,0,1,0,0,0,0,0,1,0,0,2,2,5,3,1,0,0,0,0,0,0,1,0,0,0,5],
+  [5,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,5],
+  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],
+];
+
+// ============ 可交互物体 ============
+const INTERACTABLES=[
+  {id:'well',c:7,r:6,type:'well',label:'水井'},
+  {id:'board',c:15,r:6,type:'board',label:'公告栏'},
+  {id:'herb1',c:14,r:3,type:'herb',label:'草药丛'},
+  {id:'herb2',c:15,r:4,type:'herb',label:'草药丛'},
+  {id:'chest',c:8,r:13,type:'chest',label:'宝箱',locked:true},
+  {id:'altar',c:16,r:14,type:'altar',label:'祭坛'},
+  {id:'menu',c:17,r:9,type:'menu',label:'酒馆菜单'},
+];
+
+// ============ NPC数据 ============
+const NPC_DATA=[
+  {id:'grom',name:'格罗姆',c:8,r:5,colors:{hat:'#aa3a2a',body:'#aa3a2a',beard:'#aa6a2a',legs:'#3a3a3a'},
+   personality:'暴躁但善良的铁匠，喜欢谈论武器锻造，讨厌被打扰工作。说话粗犷直接。',
+   backstory:'村庄唯一的铁匠，在这锻造了20年。最近在打造一把神秘钥匙，但不愿告诉任何人用途。',
+   knowledge:['仓库门的密码只有我知道','我最近在打造一把特殊钥匙','月影药师总是来我这里买铁器','村长最近很焦虑，总来找我谈话'],
+   likes:['铁矿石','武器'],dislikes:['打扰工作']},
+  {id:'moonshade',name:'月影',c:14,r:5,colors:{hat:'#8a4aca',body:'#6a3aaa',skin:'#ffd4a3',legs:'#3a3a3a'},
+   personality:'神秘的药师，说话喜欢打谜语，热衷草药学。性格温和但难以亲近。',
+   backstory:'来自远方的药师，在药草园研究草药。似乎知道一些关于村庄诅咒的秘密。',
+   knowledge:['月光草能治愈村长的怪病','月光草只在夜晚的药草园出现','神社的封印与古卷有关','村庄的诅咒已经持续了很久'],
+   likes:['草药','稀有植物'],dislikes:['粗鲁的人']},
+  {id:'elder',name:'老陈',c:8,r:11,colors:{hat:'#aaaaaa',body:'#8a8a6a',skin:'#ffd4a3',legs:'#3a3a3a'},
+   personality:'睿智的村长，但似乎在隐瞒什么秘密。最近生病，焦虑不安。',
+   backstory:'当了30年村长，对村庄的一切了如指掌。生病后变得焦虑，似乎害怕什么即将发生的事。',
+   knowledge:['神社封印了古老的邪恶力量','古卷记载了解除诅咒的方法','仓库里藏着村庄的历史记录','无名旅人不是普通人'],
+   likes:['草药','尊敬'],dislikes:['鲁莽'],sick:true},
+  {id:'hana',name:'阿花',c:16,r:11,colors:{hat:'#d4a0a0',body:'#d4a0a0',hair:'#8a5a3a',legs:'#3a3a3a'},
+   personality:'热情的酒馆老板，八卦消息灵通，知道所有人的秘密。喜欢聊天。',
+   backstory:'酒馆老板，通过客人的闲谈收集了大量秘密。心地善良但嘴巴闲不住。',
+   knowledge:['格罗姆铁匠暗恋月影药师','仓库里藏着古卷','村长得的病不普通，像是诅咒','无名旅人每到月圆就会出现'],
+   likes:['美食','八卦'],dislikes:['沉默']},
+  {id:'nameless',name:'无名',c:16,r:12,colors:{hat:'#2a2a3a',body:'#2a2a3a',skin:'#6a6a7a',legs:'#2a2a3a'},
+   personality:'冷漠的神秘旅人，说话简短有力，似乎在观察一切。',
+   backstory:'来历不明的旅人，偶尔在神社附近出现。似乎对村庄的诅咒了解很多。',
+   knowledge:['诅咒的解除需要三样祭品','月光草、古卷、和铁匠的护符','祭坛的仪式必须在午夜进行','我来自远方，为了观察这个诅咒'],
+   likes:['真相','勇气'],dislikes:['谎言'],hidden:true},
+];
+
+// ============ 物品数据 ============
+const ITEMS={
+  moonlight_herb:{name:'月光草',icon:'🌿',desc:'能治愈诅咒的神秘草药'},
+  warehouse_key:{name:'仓库钥匙',icon:'🔑',desc:'格罗姆打造的神秘钥匙'},
+  ancient_scroll:{name:'古卷',icon:'📜',desc:'记载着村庄历史的古老卷轴'},
+  iron_charm:{name:'铁匠护符',icon:'⚛️',desc:'格罗姆的家传护符'},
+  gold_coin:{name:'金币',icon:'💰',desc:'闪亮的金币'},
+  herb:{name:'草药',icon:'🌱',desc:'普通的草药'},
+};
+
+// ============ 任务数据 ============
+const QUESTS=[
+  {id:'arrive',name:'初来乍到',desc:'与3个不同NPC对话',check:s=>Object.values(s.npcRelations).filter(v=>v!==50).length>=3,gold:50},
+  {id:'sick_elder',name:'生病的村长',desc:'找到治愈村长的草药',check:s=>s.questProgress.sick_elder_done,gold:30},
+  {id:'smith_key',name:'铁匠的钥匙',desc:'让铁匠打造仓库钥匙',check:s=>s.inventory.includes('warehouse_key'),gold:20},
+  {id:'warehouse',name:'仓库的真相',desc:'进入仓库找到古卷',check:s=>s.discoveredClues.includes('ancient_scroll'),gold:40},
+  {id:'curse',name:'破除诅咒',desc:'在神社祭坛解除村庄诅咒',check:s=>s.questProgress.curse_broken,gold:100},
+];
+
+// ============ Canvas2D纹理生成（关键：避免Phaser graphics颜色格式bug） ============
+// 所有纹理用原生Canvas2D绘制，再用textures.addCanvas注册到Phaser
+function makeCanvasTex(scene, key, w, h, drawFn) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d');
+  drawFn(ctx, w, h);
+  scene.textures.addCanvas(key, cv);
+}
+
+function createAllTextures(scene) {
+  // 草地3种变体
+  const grassColors = ['#3a6a2a','#4a7a3a','#3a7a2a'];
+  for (let i = 0; i < 3; i++) {
+    makeCanvasTex(scene, 'grass'+(i+1), TILE, TILE, (ctx,w,h) => {
+      ctx.fillStyle = grassColors[i]; ctx.fillRect(0,0,w,h);
+      for (let n=0;n<3;n++){ctx.fillStyle=Math.random()>0.5?'#4a8a3a':'#3a6a2a';ctx.fillRect(Math.random()*w,Math.random()*w,2,3);}
+      if(Math.random()>0.7){ctx.fillStyle='#e8d44a';ctx.fillRect(w/2,8,2,2);ctx.fillStyle='#3a6a2a';ctx.fillRect(w/2,10,1,4);}
+    });
+  }
+  // 小路
+  makeCanvasTex(scene, 'path', TILE, TILE, (ctx,w,h) => {
+    ctx.fillStyle='#c4a46c';ctx.fillRect(0,0,w,h);
+    for(let n=0;n<5;n++){ctx.fillStyle='#a88a4c';ctx.fillRect(Math.random()*w,Math.random()*h,2,2);}
+  });
+  // 木墙
+  makeCanvasTex(scene, 'wall', TILE, TILE, (ctx,w,h) => {
+    ctx.fillStyle='#5c3a1e';ctx.fillRect(0,0,w,h);ctx.fillStyle='#4a2a0e';ctx.fillRect(0,h/2,w,1);ctx.fillRect(w/2,0,1,h);
+  });
+  // 石墙
+  makeCanvasTex(scene, 'wall_stone', TILE, TILE, (ctx,w,h) => {
+    ctx.fillStyle='#7b7b7b';ctx.fillRect(0,0,w,h);ctx.fillStyle='#6a6a6a';
+    for(let n=0;n<4;n++)ctx.fillRect(Math.random()*w,Math.random()*h,4,4);
+  });
+  // 门
+  makeCanvasTex(scene, 'door', TILE, TILE, (ctx,w,h) => {
+    ctx.fillStyle='#8a6a3a';ctx.fillRect(4,0,w-8,h);ctx.fillStyle='#6a4a1a';ctx.fillRect(w/2-1,h/2,2,4);ctx.fillStyle='#c8a040';ctx.fillRect(w/2+4,h/2,2,2);
+  });
+  // 水
+  makeCanvasTex(scene, 'water', TILE, TILE, (ctx,w,h) => {
+    ctx.fillStyle='#3a6aaa';ctx.fillRect(0,0,w,h);ctx.fillStyle='#5a8aca';
+    for(let n=0;n<3;n++)ctx.fillRect(Math.random()*w,Math.random()*h,6,2);
+  });
+  // 树
+  makeCanvasTex(scene, 'tree', TILE, TILE, (ctx,w,h) => {
+    ctx.fillStyle='#5a3a1a';ctx.fillRect(12,20,8,12);ctx.fillStyle='#2a5a1a';ctx.fillRect(4,2,24,20);ctx.fillStyle='#3a7a2a';ctx.fillRect(8,6,16,12);
+  });
+  // 家具
+  makeCanvasTex(scene, 'furniture', TILE, TILE, (ctx,w,h) => {
+    ctx.fillStyle='#5a3a1a';ctx.fillRect(4,4,w-8,h-8);ctx.fillStyle='#3a2a0a';ctx.fillRect(8,8,w-16,h-16);
+  });
+  // 玩家
+  makeCanvasTex(scene, 'player', 16, 24, (ctx) => {
+    ctx.fillStyle='#3a2a1a';ctx.fillRect(3,0,10,5); // 头发
+    ctx.fillStyle='#ffd4a3';ctx.fillRect(3,5,10,6); // 肤色
+    ctx.fillStyle='#4a90d9';ctx.fillRect(2,11,12,8); // 衣服
+    ctx.fillStyle='#3a5a9a';ctx.fillRect(2,19,5,5);ctx.fillRect(9,19,5,5); // 腿
+  });
+  // NPC纹理
+  NPC_DATA.forEach(n => {
+    makeCanvasTex(scene, 'npc_'+n.id, 16, 24, (ctx) => {
+      const c = n.colors;
+      ctx.fillStyle=c.body;ctx.fillRect(2,11,12,8); // 身体
+      ctx.fillStyle=c.skin||'#ffd4a3';ctx.fillRect(3,3,10,7); // 脸
+      ctx.fillStyle=c.hat||c.body;ctx.fillRect(3,0,10,4); // 帽子/头发
+      // 特殊装饰
+      if(n.id==='grom'){ctx.fillStyle=c.beard||'#aa6a2a';ctx.fillRect(3,8,10,3);}
+      if(n.id==='moonshade'){ctx.fillStyle='#8a4aca';ctx.fillRect(1,0,14,3);}
+      if(n.id==='elder'){ctx.fillStyle='#aaaaaa';ctx.fillRect(2,0,12,4);}
+      if(n.id==='hana'){ctx.fillStyle=c.hair||'#8a5a3a';ctx.fillRect(4,2,3,6);ctx.fillRect(9,2,3,6);}
+      if(n.id==='nameless'){ctx.fillStyle='#2a2a3a';ctx.fillRect(0,0,16,24);ctx.fillStyle='#6a6a7a';ctx.fillRect(4,6,8,4);}
+      ctx.fillStyle=c.legs||'#3a3a3a';ctx.fillRect(3,19,4,5);ctx.fillRect(9,19,4,5); // 腿
+    });
+  });
+  // 交互物体
+  makeCanvasTex(scene,'well',TILE,TILE,(ctx,w)=>{ctx.fillStyle='#5a5a5a';ctx.fillRect(4,8,w-8,24);ctx.fillStyle='#3a6aaa';ctx.fillRect(8,12,w-16,12);ctx.fillStyle='#4a4a4a';ctx.fillRect(2,6,w-4,4);});
+  makeCanvasTex(scene,'board',TILE,TILE,(ctx,w)=>{ctx.fillStyle='#6a4a2a';ctx.fillRect(6,2,4,30);ctx.fillStyle='#c8a46a';ctx.fillRect(2,2,w-4,14);ctx.fillStyle='#3a2a1a';for(let i=0;i<3;i++)ctx.fillRect(5,5+i*4,w-10,1);});
+  makeCanvasTex(scene,'herb',TILE,TILE,(ctx,w,h)=>{ctx.fillStyle='#3a6a2a';ctx.fillRect(0,0,w,h);for(let n=0;n<5;n++){ctx.fillStyle=Math.random()>0.5?'#5aaa3a':'#4a9a2a';ctx.fillRect(4+n*5,h-8-Math.random()*8,3,6+Math.random()*4);}});
+  makeCanvasTex(scene,'chest',TILE,TILE,(ctx,w,h)=>{ctx.fillStyle='#8a6a2a';ctx.fillRect(2,8,w-4,h-10);ctx.fillStyle='#6a4a1a';ctx.fillRect(2,8,w-4,6);ctx.fillStyle='#c8a040';ctx.fillRect(w/2-2,12,4,3);});
+  makeCanvasTex(scene,'altar',TILE,TILE,(ctx,w,h)=>{ctx.fillStyle='#5a5a6a';ctx.fillRect(2,h-12,w-4,12);ctx.fillStyle='#4a4a5a';ctx.fillRect(6,h-20,w-12,10);ctx.fillStyle='#c8a040';ctx.fillRect(w/2-1,h-22,2,4);});
+  makeCanvasTex(scene,'menu',TILE,TILE,(ctx,w,h)=>{ctx.fillStyle='#6a4a2a';ctx.fillRect(2,4,w-4,h-6);ctx.fillStyle='#e8d4a0';ctx.fillRect(4,6,w-8,h-12);});
+}
+
+// ============ NPC Agent类 ============
+class NPCAgent{
+  constructor(data){
+    Object.assign(this,data);
+    this.conversationHistory=[];
+    this.relationship=50;
+    this.mood='neutral';
+    this.sick=data.sick||false;
+    this.hidden=data.hidden||false;
+    this.sprite=null;
+  }
+  buildSystemPrompt(){
+    return `你是一个游戏中的NPC角色，请严格保持角色扮演。
+【角色设定】
+姓名：${this.name}
+性格：${this.personality}
+背景：${this.backstory}
+当前情绪：${this.mood}
+与玩家的关系值：${this.relationship}/100（0敌对 50中立 100亲密）
+${this.sick?'【特殊状态】你正在生病，虚弱地躺着，声音沙哑。':''}
+【你掌握的信息】
+${this.knowledge.map((k,i)=>`${i+1}. ${k}`).join('\n')}
+【行为规则】
+1.严格保持角色性格，不跳出角色
+2.根据关系值调整态度
+3.每次回复2-4句，自然对话
+4.根据对话改变情绪
+5.送喜欢物品关系+10~20，冒犯-10~20
+【输出格式】严格JSON:
+{"dialogue":"对话内容","mood":"neutral/happy/angry/sad/suspicious","relationshipChange":0,"giveItem":null,"revealInfo":null}`;
+  }
+  async chat(msg){
+    this.conversationHistory.push({role:'user',content:msg});
+    const messages=[{role:'system',content:this.buildSystemPrompt()},...this.conversationHistory.slice(-10)];
+    if(!LLM_API_KEY){
+    const r=this.localFallback(msg);
+    this.conversationHistory.push({role:'assistant',content:r});
+    // 每次对话涨1点好感（慢涨，送礼+15才快）
+    this.relationship=Math.min(100,this.relationship+1);
+    return{dialogue:r,mood:this.mood,relationshipChange:1};
+  }
+    try{
+      const resp=await fetch(LLM_API_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${LLM_API_KEY}`},body:JSON.stringify({model:LLM_MODEL,messages,temperature:0.8,max_tokens:200,response_format:{type:'json_object'}})});
+      const data=await resp.json();
+      const c=JSON.parse(data.choices[0].message.content);
+      this.relationship=Math.max(0,Math.min(100,this.relationship+(c.relationshipChange||0)));
+      this.mood=c.mood||this.mood;
+      this.conversationHistory.push({role:'assistant',content:JSON.stringify(c)});
+      return c;
+    }catch(e){const r=this.localFallback(msg);return{dialogue:r,mood:this.mood,relationshipChange:0};}
+  }
+  localFallback(msg){
+    const qp=gameState.questProgress;
+    const inv=gameState.inventory;
+    const rel=this.relationship;
+    const rnd=arr=>arr[Math.floor(Math.random()*arr.length)];
+    
+    // ========== 关键词匹配（优先级最高，确保回复相关）==========
+    const m=msg||'';
+    const hasKw=(...kws)=>kws.some(k=>m.includes(k));
+    
+    // 任务关键对话（优先级最高，确保流程不卡）==========
+    if(this.id==='hana'&&qp.talked_count>=1&&!qp.sick_elder)
+      return '对了，村长最近病得很重...每天咳嗽不停。也许月影药师知道怎么治？她住在上面药草园里，紫袍子那个就是她。';
+    if(this.id==='moonshade'&&qp.sick_elder&&!inv.includes('moonlight_herb'))
+      return '你在找治愈村长的药？...月光草可以，拿去吧。它只在月光下绽放，很珍贵的。';
+    if(this.id==='elder'&&inv.includes('moonlight_herb')&&qp.sick_elder&&!qp.sick_elder_done)
+      return '你...你带来了月光草？太好了...让我喝下去......啊，我感觉好多了！谢谢你！听好，村庄的秘密藏在仓库里，去找格罗姆要钥匙。';
+    if(this.id==='grom'&&qp.sick_elder_done&&!inv.includes('warehouse_key'))
+      return '村长让你来找我的？好吧...仓库里确实藏着东西。这把钥匙你拿去，小心点用。';
+    if(this.id==='grom'&&gameState.discoveredClues.includes('ancient_scroll')&&!inv.includes('iron_charm'))
+      return '你找到了古卷？...那我这个护符也该交给你了。这是我祖上代代相传的，解诅咒需要它。';
+    if(this.id==='nameless'&&inv.includes('iron_charm'))
+      return '你集齐了祭品...去祭坛吧，在那里使用它们。记住，月光草、古卷、护符，三样缺一不可。';
+
+    // ========== 格罗姆·铁匠 ==========
+    if(this.id==='grom'){
+      const topics={
+        forging:['我在锻造一把新剑，用了上好的铁矿石。等它完成，一定能斩断任何东西。','锻造是门艺术，不是谁都能做的。每一锤都要精准，差一点就废了。','最近在打造一批农具，村子里的锄头镰刀都是我做的。'],
+        village:['这个村庄...表面上平静，其实暗流涌动。你别被表象骗了。','我在这打了二十年铁，什么人都见过。外来者嘛，有的好有的坏。','村长最近总是焦虑的样子，好几次跑来找我说话，欲言又止的。'],
+        moonshade:['月影...那个药师？她偶尔来我这里买铁器。人挺神秘的。','别跟我提她！...算了，没什么。','我给月影做过一个特殊的药草刀，她似乎很满意。'],
+        secret:['仓库？那地方锁了很多年了。只有我有钥匙。','村子里有些事，不该由我说出来。你去找该问的人问。','我为什么要打造一把没人要的钥匙？...有些事，时候到了你就会明白。']
+      };
+      if(rel<30) return rnd(['我没空理你，别打扰我工作！','铁匠铺不欢迎闲人。','...你挡我光了。','看什么看？没见过打铁吗？']);
+      // 关键词匹配
+      if(hasKw('钥匙','仓库','锁')) return rnd(rel>=40?topics.secret:['钥匙？跟你有什么关系。']);
+      if(hasKw('月影','药师','草药','药')) return rnd(rel>=50?[...topics.moonshade,'你问月影？...你怎么知道她的？']:['你问药师干嘛？跟她不熟。']);
+      if(hasKw('锻造','打铁','铁','剑','武器')) return rnd(topics.forging);
+      if(hasKw('村庄','村子','这里','地方')) return rnd(topics.village);
+      if(hasKw('村长','老陈','病')) return rnd(['村长的事...你该去问阿花，她知道得多。','村长最近确实不太好，好几次来找我欲言又止的。']);
+      if(hasKw('护符','家传')) return rel>=55?'这个护符是我祖传的...如果你真需要，我可以考虑给你。':'什么护符？跟你没关系。';
+      if(hasKw('帮助','帮忙','帮你')) return rel>=40?'你真想帮我？...行吧，多来聊聊，熟悉了我就帮你。':'不需要帮忙，走开。';
+      // 无关键词，按好感度随机
+      if(rel<55) return rnd(['嗯...你又有事？说吧，我听着呢。',...topics.forging,...topics.village]);
+      if(rel<75) return rnd([...topics.forging,...topics.moonshade,'你是个不错的人，比村里大多数人强。',...topics.secret]);
+      return rnd(['老朋友！来，坐这歇歇。想看我的新作品吗？',...topics.forging,...topics.moonshade,...topics.secret,'你是我信任的人，有什么需要尽管说。']);
+    }
+
+    // ========== 月影·药师 ==========
+    if(this.id==='moonshade'){
+      const topics={
+        herbs:['月光草只在月圆之夜绽放，它的花瓣会发出淡蓝色的光。','这株是银叶草，能治风寒。那株是火棘花，退烧用的。','药草的学问深着呢，每株草都有它的脾性，不能乱用。'],
+        magic:['这村庄...被一层看不见的力量笼罩着。你感觉到了吗？','神社的封印...不是我该说的话题。你自己去发现吧。','月圆之夜，祭坛会有异象。这是我多年的观察。'],
+        village:['村长得的不是普通的病，是诅咒侵蚀的症状。','格罗姆那家伙，每次来买铁器都装作不经意地看我...哼。','阿花的酒馆消息最灵通，你要是想知道什么，去问她。'],
+        riddle:['答案就在你眼前，只是你还看不见。','风吹来的不只是沙尘，还有远方的低语...','当三样归一，封印自破。你记住这句话。']
+      };
+      if(rel<30) return rnd(['...','风没叫你停下来吗？','陌生人...我不跟你说话。','你打扰了我的冥想。']);
+      // 关键词匹配
+      if(hasKw('村长','老陈','病','治','药')) return rnd(rel>=40?['村长的病不是普通疾病，是诅咒在侵蚀他。','月光草能治他的病，但必须在月圆之夜采集才有效。']:['...你想知道的事，不是随便能说的。']);
+      if(hasKw('月光草','草药','草药园','采集')) return rnd(topics.herbs);
+      if(hasKw('封印','诅咒','祭坛','神社')) return rnd(rel>=50?topics.magic:['...你还不够了解这个世界。']);
+      if(hasKw('格罗姆','铁匠')) return rnd(['格罗姆...他每次来买铁器都假装不经意地看我。真奇怪。','铁匠手艺不错，我那把药草刀就是他打的。']);
+      if(hasKw('阿花','酒馆')) return '阿花消息灵通，你去问她吧。';
+      if(hasKw('谜','答案','提示')) return rnd(topics.riddle);
+      if(hasKw('帮助','帮忙','帮你')) return rel>=40?'...你想帮忙？那就去弄清楚村庄的真相吧。':'...我不需要帮助。';
+      // 无关键词
+      if(rel<55) return rnd(['...你想知道什么？说吧。',...topics.herbs,...topics.riddle]);
+      if(rel<75) return rnd([...topics.herbs,...topics.magic,...topics.village,'你比其他人更有灵性...也许你能理解这些。']);
+      return rnd([...topics.herbs,...topics.magic,...topics.village,...topics.riddle,'你是我信任的人。有些事，我只告诉你。']);
+    }
+
+    // ========== 老陈·村长 ==========
+    if(this.id==='elder'){
+      if(this.sick) return rnd(['咳咳咳...求你...帮帮这个村庄...','我好累...头好晕...有什么事等我好些再说...','咳咳...去找阿花吧...她知道很多...','这病...不是普通的病...是诅咒...咳咳...']);
+      const topics={
+        village:['我当了三十年村长，这村子的一草一木我都清楚。','年轻的时候，这里热闹多了。现在...唉。','村子的历史都记在古卷上，可惜锁在仓库里很久了。'],
+        curse:['这个诅咒...已经持续太久了。我一直在找解法。','祭坛是关键，但需要三样东西才能解除封印。','我不是不想告诉你真相，是怕你卷进来会有危险。'],
+        past:['从前这里不是这样的。那时候，村民们笑容很多。','我记得诅咒降临的那一天...天空突然变暗，再也没有亮起来过。','无名那个旅人...他似乎知道很多。但他不肯说。'],
+        gratitude:['谢谢你治好了我的病！你是这个村庄的恩人。','我欠你一条命。以后有什么需要，尽管来找我。','身体好多了！终于又能正常走动了。']
+      };
+      if(rel<30) return rnd(['你是谁？我不想见外人。','走开...让我一个人待着。','村长很忙，改天再来。']);
+      // 关键词匹配
+      if(hasKw('诅咒','封印','祭坛','神社')) return rnd(rel>=50?topics.curse:['...这些事你不该知道。']);
+      if(hasKw('古卷','仓库','历史')) return rnd(['古卷记载了村庄的一切历史，但被锁在仓库里了。去找格罗姆要钥匙吧。','仓库里的古卷...如果能找到，也许能解开诅咒。']);
+      if(hasKw('钥匙','格罗姆','铁匠')) return '格罗姆铁匠有仓库的钥匙，去找他吧。';
+      if(hasKw('无名','旅人','神秘')) return rnd(topics.past);
+      if(hasKw('从前','过去','以前','往事')) return rnd(topics.past);
+      if(hasKw('村子','村庄','这里')) return rnd(topics.village);
+      if(hasKw('谢谢','感谢','治好')) return rnd(topics.gratitude);
+      // 无关键词
+      if(rel<55) return rnd(['嗯...你看起来是个好人。',...topics.village,...topics.past]);
+      if(rel<75) return rnd([...topics.village,...topics.curse,...topics.past,...topics.gratitude]);
+      return rnd([...topics.curse,...topics.past,'你是我最信任的人了。让我把所有事情都告诉你...',...topics.gratitude]);
+    }
+
+    // ========== 阿花·酒馆老板 ==========
+    if(this.id==='hana'){
+      const topics={
+        gossip:['你知道吗？格罗姆铁匠暗恋月影药师！每次她来买铁器，他都脸红。','村长得的病可不普通，我听说像是某种诅咒。','仓库里好像藏着什么东西，格罗姆从来不让人靠近。','无名那个旅人好神秘，月圆之夜才会出现在神社附近。'],
+        tavern:['来杯热饮？5金币一杯，暖身又暖心！','酒馆是消息最灵通的地方，你想知道什么，来找我准没错。','今天的特色是蘑菇汤，用的是月影药师推荐的蘑菇。'],
+        village:['村子里每个人我都很了解。谁喜欢谁，谁藏了什么秘密，我全知道！','我开酒馆十年了，什么样的客人都见过。','这个村庄啊...表面平静，其实暗流涌动呢。'],
+        quest:['村长最近病得很重，你注意到了吗？去找月影药师问问，她住在药草园里。','格罗姆虽然看起来凶，但他心不坏。多跟他聊聊就知道了。','神社那边有个神秘人，你要是找到古卷，可以去问问他。']
+      };
+      if(rel<30) return rnd(['我不认识你，不想聊天。','买完东西就走吧。','哼。']);
+      // 关键词匹配
+      if(hasKw('村长','老陈','病')) return rnd(['村长最近病得很重！我听人说像是诅咒...去找月影药师问问吧，她住在药草园里。','可怜的村长...整天躺在床上咳嗽。也许月影药师能治？']);
+      if(hasKw('格罗姆','铁匠','钥匙')) return rnd(['格罗姆啊，看起来凶但人不错。他有仓库的钥匙。','你知道吗？格罗姆暗恋月影！每次提到她都脸红！','铁匠铺在左上方，去找格罗姆聊聊吧。']);
+      if(hasKw('月影','药师','草药')) return rnd(['月影药师住在上面的药草园，紫袍子那个就是她。','月影挺神秘的，但知道很多草药的事。','格罗姆每次月影来买铁器都脸红，哈哈！']);
+      if(hasKw('仓库','古卷','秘密')) return rnd(['仓库锁了好多年了，只有格罗姆有钥匙。里面好像藏着什么东西。','我听说仓库里有一卷古卷，记载着村庄的历史。']);
+      if(hasKw('无名','旅人','神秘')) return rnd(topics.gossip.slice(-1));
+      if(hasKw('酒','喝','吃','热饮')) return rnd(topics.tavern);
+      if(hasKw('八卦','秘密','消息')) return rnd([...topics.gossip,...topics.quest]);
+      // 无关键词
+      if(rel<55) return rnd(['哦？想聊天啊？行吧。',...topics.tavern,...topics.village]);
+      if(rel<75) return rnd([...topics.gossip,...topics.tavern,...topics.village,...topics.quest]);
+      return rnd([...topics.gossip,...topics.tavern,...topics.quest,'你是我最好的朋友！有什么秘密我都告诉你！']);
+    }
+
+    // ========== 无名·神秘旅人 ==========
+    if(this.id==='nameless'){
+      const topics={
+        riddle:['当月光照亮石阶，答案自会显现。','你缺少的不是力量，而是勇气。','古卷记载了仪式的步骤，但执行需要三样祭品。'],
+        curse:['这个诅咒不是天灾，是人祸。但那是很久以前的事了。','封印正在减弱。如果不在下次月圆前解除...后果不堪设想。','我不是本地人，但我观察这个诅咒很久了。'],
+        past:['我来这里，是因为有人需要帮助。','...你不需要知道我是谁。只需要知道，我想帮你。','我也曾失去过重要的东西。所以我理解这个村庄的痛苦。'],
+        ritual:['月光草代表希望，古卷代表真相，护符代表羁绊。三样缺一不可。','仪式必须在祭坛进行，否则不会生效。','准备好了就来祭坛找我。没准备好，别来。']
+      };
+      if(rel<30) return rnd(['...','你不该来这里。','回去。','...我不说话。']);
+      // 关键词匹配
+      if(hasKw('诅咒','封印','诅咒怎么')) return rnd(rel>=50?topics.curse:['...你还不够了解。']);
+      if(hasKw('祭品','仪式','月光草','古卷','护符')) return rnd(rel>=50?topics.ritual:['...三样祭品...你还没有集齐。']);
+      if(hasKw('你是谁','谁','名字','来历')) return rnd(topics.past);
+      if(hasKw('谜','答案','提示','指引')) return rnd(topics.riddle);
+      if(hasKw('帮助','帮忙')) return '...你想帮忙？那就去集齐三样祭品。月光草、古卷、护符。';
+      // 无关键词
+      if(rel<55) return rnd(['...你还有勇气来找我。',...topics.riddle]);
+      if(rel<75) return rnd([...topics.riddle,...topics.curse,...topics.past]);
+      return rnd([...topics.curse,...topics.past,...topics.ritual,'...也许，你是能打破这个诅咒的人。']);
+    }
+
+    // 默认
+    return rnd(['嗯...','...你好。','有什么事吗？']);
+  }
+}
+
+// ============ 全局状态 ============
+let gameState={gold:30,inventory:[],discoveredClues:[],npcRelations:{},questProgress:{talked_count:0},completedQuests:[]};
+let npcs=NPC_DATA.map(d=>new NPCAgent(d));
+let currentNpc=null;
+let dialogOpen=false;
+let gameStarted=false;
+let typewriterTimer=null;
+
+// ============ 音效 ============
+const SFX={
+  ctx:null,
+  init(){if(!this.ctx)this.ctx=new(window.AudioContext||window.webkitAudioContext)();if(this.ctx.state==='suspended')this.ctx.resume();},
+  play(t){this.init();if(this['_'+t])this['_'+t]();},
+  _ding(){const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(0.15,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.3);o.connect(g);g.connect(this.ctx.destination);o.start(t);o.stop(t+0.3);},
+  _item(){const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sine';o.frequency.setValueAtTime(523,t);o.frequency.setValueAtTime(659,t+0.1);o.frequency.setValueAtTime(784,t+0.2);g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.4);o.connect(g);g.connect(this.ctx.destination);o.start(t);o.stop(t+0.4);},
+  _step(){const t=this.ctx.currentTime,n=this.ctx.createBufferSource(),g=this.ctx.createGain();const buf=this.ctx.createBuffer(1,this.ctx.sampleRate*0.05,this.ctx.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*4);n.buffer=buf;g.gain.setValueAtTime(0.06,t);n.connect(g);g.connect(this.ctx.destination);n.start(t);},
+  _quest(){const t=this.ctx.currentTime;[523,659,784,1047].forEach((f,i)=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.1,t+i*0.12);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.12+0.3);o.connect(g);g.connect(this.ctx.destination);o.start(t+i*0.12);o.stop(t+i*0.12+0.3);});},
+  _door(){const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(200,t);o.frequency.exponentialRampToValueAtTime(80,t+0.3);g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.3);o.connect(g);g.connect(this.ctx.destination);o.start(t);o.stop(t+0.3);},
+  _error(){const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='square';o.frequency.value=150;g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.connect(g);g.connect(this.ctx.destination);o.start(t);o.stop(t+0.2);},
+};
+
+// ============ Phaser场景 ============
+class VillageScene extends Phaser.Scene{
+  constructor(){super('Village');}
+  create(){
+    this.stepTimer=0;
+    createAllTextures(this);
+    this.drawMap();
+    this.createPlayer();
+    this.createNPCs();
+    this.createInteractables();
+    this.cursors=this.input.keyboard.createCursorKeys();
+    this.wasd=this.input.keyboard.addKeys('W,A,S,D');
+    this.interactKey=this.input.keyboard.addKey('E');
+    this.tabKey=this.input.keyboard.addKey('TAB');
+    this.escKey=this.input.keyboard.addKey('ESC');
+    this.physics.world.setBounds(0,0,W,H);
+    updateHUD();updateInventory();updateQuestPanel();
+  }
+  drawMap(){
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      const v=MAP[r][c];let tex;
+      if(v===0)tex='grass'+(Math.floor(Math.random()*3)+1);
+      else if(v===1)tex='path';
+      else if(v===2)tex='wall';
+      else if(v===3)tex='door';
+      else if(v===4)tex='water';
+      else if(v===5)tex='tree';
+      else if(v===6)tex='furniture';
+      else tex='grass1';
+      this.add.image(c*TILE+TILE/2,r*TILE+TILE/2,tex).setDepth(0);
+    }
+  }
+  createPlayer(){
+    this.player=this.physics.add.sprite(14*TILE+TILE/2,15*TILE+TILE/2,'player').setDepth(10).setCollideWorldBounds(true);
+    this.player.body.setSize(12,8);this.player.body.setOffset(2,16);
+    this.player.facing='up';this.player.speed=120;
+  }
+  createNPCs(){
+    this.npcSprites=[];
+    npcs.forEach(n=>{
+      if(n.hidden)return;
+      const sp=this.physics.add.sprite(n.c*TILE+TILE/2,n.r*TILE+TILE/2,'npc_'+n.id).setDepth(9).setImmovable(true);
+      sp.body.setSize(12,8);sp.body.setOffset(2,16);
+      sp.npcData=n;
+      this.npcSprites.push(sp);
+      const label=this.add.text(n.c*TILE+TILE/2,n.r*TILE-4,n.name,{fontSize:'8px',color:'#e0d8c0',fontFamily:'Courier New'}).setOrigin(0.5).setDepth(11);
+      sp.label=label;
+      if(n.sick){const sickIcon=this.add.text(n.c*TILE+TILE/2,n.r*TILE-14,'🤢',{fontSize:'10px'}).setOrigin(0.5).setDepth(11);sp.sickIcon=sickIcon;}
+      this.physics.add.collider(this.player,sp);
+    });
+  }
+  createInteractables(){
+    this.interSprites=[];
+    INTERACTABLES.forEach(obj=>{
+      const sp=this.add.image(obj.c*TILE+TILE/2,obj.r*TILE+TILE/2,obj.type).setDepth(1);
+      sp.intData=obj;
+      this.interSprites.push(sp);
+    });
+  }
+  update(time,delta){
+    if(!gameStarted||dialogOpen)return;
+    const p=this.player;let vx=0,vy=0;
+    if(this.wasd.A.isDown||this.cursors.left.isDown){vx=-1;p.facing='left';}
+    if(this.wasd.D.isDown||this.cursors.right.isDown){vx=1;p.facing='right';}
+    if(this.wasd.W.isDown||this.cursors.up.isDown){vy=-1;p.facing='up';}
+    if(this.wasd.S.isDown||this.cursors.down.isDown){vy=1;p.facing='down';}
+    if(vx||vy){const len=Math.sqrt(vx*vx+vy*vy);p.setVelocity(vx/len*p.speed,vy/len*p.speed);this.stepTimer+=delta;if(this.stepTimer>250){SFX.play('step');this.stepTimer=0;}}
+    else p.setVelocity(0,0);
+    this.checkWallCollision(p);
+    const facing=this.getFacingTile(p);
+    const nearNpc=this.getNearNPC(facing.c,facing.r);
+    const nearObj=this.getNearInteractable(facing.c,facing.r);
+    const hint=document.getElementById('interact-hint');
+    if(nearNpc||nearObj){
+      hint.style.display='block';
+      hint.textContent=nearNpc?`按 E 与 ${nearNpc.name} 对话`:`按 E 交互: ${nearObj.label||''}`;
+      const rect=this.game.canvas.getBoundingClientRect();
+      hint.style.left=(p.x*rect.width/W+rect.left-60)+'px';
+      hint.style.top=((p.y-30)*rect.height/H+rect.top)+'px';
+    }else{hint.style.display='none';}
+    if(Phaser.Input.Keyboard.JustDown(this.interactKey)){
+      if(nearNpc)openDialog(nearNpc);
+      else if(nearObj)interactObject(nearObj);
+    }
+    if(Phaser.Input.Keyboard.JustDown(this.tabKey))toggleQuestPanel();
+    if(Phaser.Input.Keyboard.JustDown(this.escKey)&&dialogOpen)closeDialog();
+    this.checkNameless();
+    this.updateMinimap();
+    this.updateQuestGuide();
+    checkQuests();
+  }
+  checkWallCollision(p){
+    const margin=4;const cx=p.x,cy=p.y+8;
+    const checkPoints=[{x:cx-margin,y:cy-margin},{x:cx+margin,y:cy-margin},{x:cx-margin,y:cy+margin},{x:cx+margin,y:cy+margin}];
+    for(const pt of checkPoints){
+      const c=Math.floor(pt.x/TILE),r=Math.floor(pt.y/TILE);
+      if(c<0||c>=COLS||r<0||r>=ROWS)continue;
+      const v=MAP[r][c];
+      if(v===2||v===4||v===5||v===6){
+        const tileCx=c*TILE+TILE/2,tileCy=r*TILE+TILE/2;
+        const dx=cx-tileCx,dy=cy-tileCy;
+        if(Math.abs(dx)>Math.abs(dy))p.x+=dx>0?2:-2;
+        else p.y+=dy>0?2:-2;
+      }
+      if(v===3){
+        const inter=INTERACTABLES.find(i=>i.c===c&&i.r===r&&i.locked);
+        if(inter&&inter.locked&&!gameState.inventory.includes('warehouse_key')){
+          const tileCx=c*TILE+TILE/2,tileCy=r*TILE+TILE/2;
+          const dx=cx-tileCx,dy=cy-tileCy;
+          if(Math.abs(dx)>Math.abs(dy))p.x+=dx>0?2:-2;
+          else p.y+=dy>0?2:-2;
+        }
+      }
+    }
+  }
+  getFacingTile(p){
+    let c=Math.floor(p.x/TILE),r=Math.floor((p.y+8)/TILE);
+    if(p.facing==='up')r--;if(p.facing==='down')r++;
+    if(p.facing==='left')c--;if(p.facing==='right')c++;
+    return{c,r};
+  }
+  getNearNPC(c,r){
+    for(const sp of this.npcSprites){
+      const nc=Math.floor(sp.x/TILE),nr=Math.floor(sp.y/TILE);
+      if(Math.abs(nc-c)<=1&&Math.abs(nr-r)<=1)return sp.npcData;
+    }
+    return null;
+  }
+  getNearInteractable(c,r){
+    for(const sp of this.interSprites){
+      const d=sp.intData;
+      if(d.c===c&&d.r===r)return d;
+    }
+    for(const sp of this.interSprites){
+      const d=sp.intData;
+      if(Math.abs(d.c-c)<=1&&Math.abs(d.r-r)<=1)return d;
+    }
+    return null;
+  }
+  checkNameless(){
+    const n=npcs.find(n=>n.id==='nameless');
+    if(n.hidden&&Object.values(gameState.npcRelations).filter(v=>v!==50).length>=2){
+      n.hidden=false;
+      const sp=this.physics.add.sprite(n.c*TILE+TILE/2,n.r*TILE+TILE/2,'npc_'+n.id).setDepth(9).setImmovable(true);
+      sp.body.setSize(12,8);sp.body.setOffset(2,16);sp.npcData=n;
+      sp.label=this.add.text(n.c*TILE+TILE/2,n.r*TILE-4,n.name,{fontSize:'8px',color:'#8a8aaa',fontFamily:'Courier New'}).setOrigin(0.5).setDepth(11);
+      this.npcSprites.push(sp);
+      this.physics.add.collider(this.player,sp);
+      SFX.play('quest');
+    }
+  }
+  updateMinimap(){
+    const cv=document.getElementById('minimap');
+    const ctx=cv.getContext('2d');
+    ctx.fillStyle='#1a1a2e';ctx.fillRect(0,0,90,51);
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      const v=MAP[r][c];
+      ctx.fillStyle=v===1?'#a88a4c':v===2||v===5||v===6?'#3a2a1a':v===4?'#3a5a8a':v===3?'#6a4a2a':'#2a4a1a';
+      ctx.fillRect(c*3,r*3,3,3);
+    }
+    const px=Math.floor(this.player.x/TILE)*3,py=Math.floor(this.player.y/TILE)*3;
+    ctx.fillStyle='#4a90d9';ctx.fillRect(px,py,3,3);
+    this.npcSprites.forEach(sp=>{
+      const nc=Math.floor(sp.x/TILE)*3,nr=Math.floor(sp.y/TILE)*3;
+      ctx.fillStyle='#ff6644';ctx.fillRect(nc,nr,2,2);
+    });
+  }
+  updateQuestGuide(){
+    // 根据任务进度，在HUD上显示方向指引和NPC提示
+    const arrow=document.getElementById('quest-arrow');
+    const hint=document.getElementById('npc-hint');
+    const p=this.player;
+    if(dialogOpen){arrow.style.display='none';hint.style.display='none';return;}
+    // 确定当前目标NPC
+    let target=null, hintMsg='';
+    const qp=gameState.questProgress;
+    if(gameState.completedQuests.length>=5){arrow.style.display='none';hint.style.display='none';return;}
+    if(Object.values(gameState.npcRelations).filter(v=>v!==50).length<3){
+      // 任务1：和3个NPC对话
+      const unmet=npcs.filter(n=>!n.hidden&&gameState.npcRelations[n.id]===undefined);
+      if(unmet.length>0){target=unmet[0];hintMsg=`去找${target.name}对话`;}
+    }else if(!qp.sick_elder){
+      target=npcs.find(n=>n.id==='hana');hintMsg='去酒馆找阿花打听消息';
+    }else if(!qp.sick_elder_done){
+      if(!gameState.inventory.includes('moonlight_herb')){
+        target=npcs.find(n=>n.id==='moonshade');hintMsg='找月影药师要月光草';
+      }else{
+        target=npcs.find(n=>n.id==='elder');hintMsg='把月光草送给村长';
+      }
+    }else if(!gameState.inventory.includes('warehouse_key')){
+      target=npcs.find(n=>n.id==='grom');hintMsg='提升格罗姆好感度，请他打造钥匙';
+    }else if(!gameState.discoveredClues.includes('ancient_scroll')){
+      target=null;hintMsg='去仓库(左下方)打开宝箱';
+    }else if(!gameState.inventory.includes('iron_charm')){
+      target=npcs.find(n=>n.id==='grom');hintMsg='找格罗姆要护符';
+    }else if(!qp.curse_broken){
+      target=npcs.find(n=>n.id==='nameless');
+      if(!target||target.hidden){target=null;hintMsg='去神社(右下方)寻找神秘旅人';}
+      else hintMsg='找无名旅人，然后去祭坛';
+    }
+    if(!target&&!hintMsg){arrow.style.display='none';hint.style.display='none';return;}
+    // 计算方向
+    if(target){
+      const tx=target.c*TILE+TILE/2,ty=target.r*TILE+TILE/2;
+      const dx=tx-p.x,dy=ty-p.y;
+      const dist=Math.sqrt(dx*dx+dy*dy);
+      const arrows={up:'⬆',down:'⬇',left:'⬅',right:'➡'};
+      let dir='down';
+      if(Math.abs(dx)>Math.abs(dy))dir=dx>0?'right':'left';
+      else dir=dy>0?'down':'up';
+      arrow.textContent=arrows[dir];
+      arrow.style.display='block';
+      // 定位在玩家上方
+      const rect=this.game.canvas.getBoundingClientRect();
+      arrow.style.left=(p.x*rect.width/W+rect.left-8)+'px';
+      arrow.style.top=((p.y-40)*rect.height/H+rect.top)+'px';
+      // 如果距离近，隐藏箭头
+      if(dist<TILE*2)arrow.style.display='none';
+      hintMsg=hintMsg||`前往${target.name}`;
+    }
+    // 显示NPC提示气泡
+    const npcSp=target?this.npcSprites.find(s=>s.npcData.id===target.id):null;
+    if(npcSp){
+      hint.textContent=hintMsg;
+      hint.style.display='block';
+      const rect=this.game.canvas.getBoundingClientRect();
+      hint.style.left=(npcSp.x*rect.width/W+rect.left-40)+'px';
+      hint.style.top=((npcSp.y-30)*rect.height/H+rect.top)+'px';
+      // 闪烁效果
+      hint.style.opacity=Math.sin(Date.now()/300)*0.3+0.7;
+    }else{
+      // 无目标NPC时，在HUD下方显示提示
+      hint.textContent=hintMsg;
+      hint.style.display='block';
+      hint.style.left='50%';
+      hint.style.top='44px';
+      hint.style.transform='translateX(-50%)';
+      hint.style.opacity=Math.sin(Date.now()/300)*0.3+0.7;
+    }
+  }
+}
+
+// ============ 对话系统 ============
+function openDialog(npc){
+  if(npc.sick&&!gameState.questProgress.sick_elder){
+    showDialogText(npc,'(村长虚弱地躺在床上，无法说话...也许需要先治愈他的病)');
+    return;
+  }
+  currentNpc=npc;dialogOpen=true;
+  document.getElementById('dialog-box').style.display='block';
+  document.getElementById('npc-name').textContent=npc.name;
+  document.getElementById('relation-fill').style.width=npc.relationship+'%';
+  document.getElementById('relation-text').textContent=npc.relationship;
+  const pCanvas=document.getElementById('npc-portrait');
+  const pCtx=pCanvas.getContext('2d');pCtx.clearRect(0,0,32,32);
+  pCtx.imageSmoothingEnabled=false;
+  const scene=game.scene.getScene('Village');
+  const src=scene.textures.get('npc_'+npc.id).getSourceImage();
+  pCtx.drawImage(src,0,0,16,24,0,0,32,48);
+  const qr=document.getElementById('quick-replies');qr.innerHTML='';
+  ['你好','你能帮我什么？','关于这个村庄...'].forEach(q=>{
+    const b=document.createElement('span');b.className='quick-reply';b.textContent=q;
+    b.onclick=()=>sendSpecific(q);qr.appendChild(b);
+  });
+  if(npc.conversationHistory.length===0){
+    const greetings={
+      grom:['嗯？你找我？我在忙打铁...不过你要是有什么事，说来听听。','又有人来铁匠铺了？行吧，说你的事，但别耽误我太久。','外来的？我闻得出你身上的生面孔味道。有什么事快说。'],
+      moonshade:['...风带来了陌生人...你在寻找什么？','...又一个迷路的灵魂。你想知道什么？','...你的气息很陌生。是命运指引你来到这里的吗？'],
+      elder:['咳咳...你是...外来者？求你...帮帮这个村庄...','咳咳咳...有人来了吗？...拜托你，听我说...','你...你是谁？咳咳...如果是来帮忙的，就请坐下吧...'],
+      hana:['欢迎欢迎！来坐坐！你是新来的吧？想知道什么尽管问我～','哎呀，新面孔！来来来，坐这儿！酒馆今天不收你座位费！','哟！还没见过你呢。我是阿花，这是我的酒馆。有啥想知道的？'],
+      nameless:['...你来啦。','...我等了你很久。','...命运的齿轮开始转动了。']
+    };
+    const followups={
+      grom:['你还有事？行，我听你说。但别聊太久，铁不等人。','怎么，还没走？...算了，我正好想歇会儿，你说吧。','你还在这儿？看来你不怕我发火。行，我敬你。'],
+      moonshade:['...你还想继续聊？有意思。','...你不怕我的沉默？继续说吧。','...风还没叫你走，那就坐下吧。'],
+      elder:['你还在？...谢谢你愿意听我这个老头子说话。','咳...有什么想问的尽管问，我现在精神好一点了。','坐吧坐吧...难得有人愿意陪我说话。'],
+      hana:['还想聊？好呀！我最喜欢聊天了！','再来一杯？不不，这次免费，你继续说！','哎，你真是个有趣的人！来来来，继续讲！'],
+      nameless:['...你还没走？继续说。','...不急着走的话，我可以多说几句。','...你的问题比其他人多。这很好。']
+    };
+    const g=greetings[npc.id]||['...你好。'];
+    const f=followups[npc.id]||['(继续对话...)'];
+    showDialogText(npc,npc.conversationHistory.length===0?g[Math.floor(Math.random()*g.length)]:f[Math.floor(Math.random()*f.length)]);
+  }else{showDialogText(npc,'(继续对话...)');}
+  SFX.play('ding');
+  const scene2=game.scene.getScene('Village');
+  scene2.player.setVelocity(0,0);
+}
+
+function showDialogText(npc,text){
+  const el=document.getElementById('dialog-text');
+  if(typewriterTimer)clearInterval(typewriterTimer);
+  el.textContent='';let i=0;
+  typewriterTimer=setInterval(()=>{if(i<text.length){el.textContent+=text[i];i++;}else clearInterval(typewriterTimer);},30);
+}
+
+async function sendDialog(){
+  const input=document.getElementById('dialog-input');
+  const msg=input.value.trim();if(!msg||!currentNpc)return;
+  input.value='';
+  showDialogText(currentNpc,'💭 思考中...');
+  if(gameState.npcRelations[currentNpc.id]===undefined)gameState.npcRelations[currentNpc.id]=currentNpc.relationship;
+  const result=await currentNpc.chat(msg);
+  if(result.giveItem&&ITEMS[result.giveItem]&&gameState.inventory.length<6){
+    gameState.inventory.push(result.giveItem);SFX.play('item');updateInventory();
+  }
+  if(result.revealInfo&&!gameState.discoveredClues.includes(result.revealInfo)){
+    gameState.discoveredClues.push(result.revealInfo);SFX.play('item');updateHUD();
+  }
+  if(result.relationshipChange){
+    currentNpc.relationship=Math.max(0,Math.min(100,currentNpc.relationship+result.relationshipChange));
+  }
+  gameState.npcRelations[currentNpc.id]=currentNpc.relationship;
+  if(!gameState.questProgress.talked_count)gameState.questProgress.talked_count=0;
+  gameState.questProgress.talked_count++;
+  showDialogText(currentNpc,result.dialogue);
+  document.getElementById('relation-fill').style.width=currentNpc.relationship+'%';
+  document.getElementById('relation-text').textContent=currentNpc.relationship;
+  const qr=document.getElementById('quick-replies');qr.innerHTML='';
+  // 根据任务阶段生成智能快捷回复
+  const qp=gameState.questProgress;
+  const smartReplies=[];
+  if(qp.sick_elder&&!qp.sick_elder_done&&currentNpc.id==='moonshade')smartReplies.push('村长生病了，有药能治吗？');
+  if(qp.sick_elder&&!qp.sick_elder_done&&gameState.inventory.includes('moonlight_herb')&&currentNpc.id==='elder')smartReplies.push('这是月光草，快喝了吧');
+  if(qp.sick_elder_done&&!gameState.inventory.includes('warehouse_key')&&currentNpc.id==='grom')smartReplies.push('你能帮我打造一把钥匙吗？');
+  if(gameState.discoveredClues.includes('ancient_scroll')&&!gameState.inventory.includes('iron_charm')&&currentNpc.id==='grom')smartReplies.push('我需要你的护符来解除诅咒');
+  // 每个NPC的专属快捷回复（根据NPC个性定制）
+  const npcReplies={
+    grom:['关于锻造...','月影药师你认识吗？','仓库里藏着什么？'],
+    moonshade:['村长生病了，有药能治吗？','告诉我关于封印的事','这些草药有什么用？'],
+    elder:['村庄的过去是怎样的？','告诉我关于诅咒的事','仓库的古卷在哪里？'],
+    hana:['村长最近怎么样？','格罗姆铁匠是什么人？','有什么八卦吗？'],
+    nameless:['你是谁？','告诉我关于诅咒的真相','仪式需要什么祭品？']
+  };
+  if(npcReplies[currentNpc.id]) smartReplies.push(...npcReplies[currentNpc.id]);
+  smartReplies.push('再见');
+  smartReplies.slice(0,3).forEach(q=>{
+    const b=document.createElement('span');b.className='quick-reply';b.textContent=q;
+    b.onclick=()=>sendSpecific(q);qr.appendChild(b);
+  });
+  checkNPCTriggers(currentNpc);updateHUD();
+}
+
+function sendSpecific(msg){document.getElementById('dialog-input').value=msg;sendDialog();}
+
+function giftItem(){
+  if(!currentNpc||gameState.inventory.length===0)return;
+  const item=gameState.inventory[0];
+  gameState.inventory.shift();
+  currentNpc.relationship=Math.min(100,currentNpc.relationship+15);
+  gameState.npcRelations[currentNpc.id]=currentNpc.relationship;
+  showDialogText(currentNpc,`哦？你送我${ITEMS[item]?.name||item}？谢谢！`);
+  SFX.play('item');
+  document.getElementById('relation-fill').style.width=currentNpc.relationship+'%';
+  document.getElementById('relation-text').textContent=currentNpc.relationship;
+  updateInventory();updateHUD();
+}
+
+function closeDialog(){
+  dialogOpen=false;currentNpc=null;
+  document.getElementById('dialog-box').style.display='none';
+  if(typewriterTimer)clearInterval(typewriterTimer);
+}
+
+// ============ 物体交互 ============
+function interactObject(obj){
+  SFX.play('ding');
+  switch(obj.type){
+    case 'well':
+      if(gameState.gold>=1){gameState.gold--;const clues=['水井似乎通往地下...','井水中映出了一个奇怪的符号...','你听到了远处的低语声...'];showFloatingText(clues[Math.floor(Math.random()*clues.length)]);SFX.play('item');}
+      else showFloatingText('需要1金币才能许愿');
+      break;
+    case 'board':
+      const quest=QUESTS.find(q=>!gameState.completedQuests.includes(q.id));
+      showFloatingText(quest?`当前任务: ${quest.name}\n${quest.desc}`:'暂无任务');
+      break;
+    case 'herb':
+      if(!gameState.inventory.includes('herb')&&gameState.inventory.length<6){
+        gameState.inventory.push('herb');SFX.play('item');showFloatingText('采集了一株草药');updateInventory();
+      }else showFloatingText('已经采集过了');
+      break;
+    case 'chest':
+      if(obj.locked&&!gameState.inventory.includes('warehouse_key')){showFloatingText('宝箱被锁住了，需要钥匙');SFX.play('error');}
+      else if(!gameState.discoveredClues.includes('ancient_scroll')){
+        gameState.discoveredClues.push('ancient_scroll');
+        if(gameState.inventory.length<6)gameState.inventory.push('ancient_scroll');
+        SFX.play('quest');showFloatingText('找到了古卷！上面记载着村庄的秘密...');
+        gameState.questProgress.found_scroll=true;
+      }else showFloatingText('宝箱已经空了');
+      break;
+    case 'altar':
+      if(gameState.inventory.includes('moonlight_herb')&&gameState.discoveredClues.includes('ancient_scroll')&&gameState.inventory.includes('iron_charm')){
+        gameState.questProgress.curse_broken=true;
+        gameState.inventory=gameState.inventory.filter(i=>!['moonlight_herb','ancient_scroll','iron_charm'].includes(i));
+        SFX.play('quest');showFloatingText('✨ 诅咒已被解除！村庄重获光明！');
+        setTimeout(showVictory,2000);
+      }else showFloatingText('祭坛需要三样祭品：月光草、古卷、铁匠护符');
+      break;
+    case 'menu':
+      if(gameState.gold>=5){gameState.gold-=5;SFX.play('item');showFloatingText('你买了一杯热饮，感觉暖洋洋的');}
+      else showFloatingText('一杯热饮 5金币');
+      break;
+  }
+  updateHUD();updateInventory();checkQuests();
+}
+
+function showFloatingText(text){
+  const scene=game.scene.getScene('Village');
+  const t=scene.add.text(scene.player.x,scene.player.y-30,text,{fontSize:'10px',color:'#e0d8c0',fontFamily:'Courier New',backgroundColor:'rgba(20,18,30,0.8)',padding:{x:4,y:2},wordWrap:{width:200}}).setOrigin(0.5).setDepth(50);
+  scene.tweens.add({targets:t,y:t.y-40,alpha:0,duration:2500,onComplete:()=>t.destroy()});
+}
+
+// ============ NPC触发检查 ============
+function checkNPCTriggers(npc){
+  if(npc.id==='grom'&&npc.relationship>=40&&!gameState.inventory.includes('warehouse_key')&&gameState.questProgress.sick_elder_done){
+    gameState.inventory.push('warehouse_key');SFX.play('item');showFloatingText('获得了仓库钥匙！');updateInventory();
+  }
+  if(npc.id==='grom'&&npc.relationship>=55&&!gameState.inventory.includes('iron_charm')&&gameState.discoveredClues.includes('ancient_scroll')){
+    gameState.inventory.push('iron_charm');SFX.play('item');showFloatingText('格罗姆给了你他的家传护符！');updateInventory();
+  }
+  if(npc.id==='moonshade'&&gameState.questProgress.sick_elder&&!gameState.inventory.includes('moonlight_herb')){
+    gameState.inventory.push('moonlight_herb');SFX.play('item');showFloatingText('获得了月光草！');updateInventory();
+  }
+  if(npc.id==='hana'&&gameState.questProgress.talked_count>=1&&!gameState.questProgress.sick_elder){
+    gameState.questProgress.sick_elder=true;showFloatingText('新任务：生病的村长');
+  }
+  if(npc.id==='elder'&&gameState.inventory.includes('moonlight_herb')&&gameState.questProgress.sick_elder&&!gameState.questProgress.sick_elder_done){
+    gameState.inventory=gameState.inventory.filter(i=>i!=='moonlight_herb');
+    npc.sick=false;npc.relationship+=30;
+    gameState.questProgress.sick_elder_done=true;
+    gameState.npcRelations.elder=npc.relationship;
+    SFX.play('quest');showFloatingText('村长被治愈了！');
+    const scene=game.scene.getScene('Village');
+    const sp=scene.npcSprites.find(s=>s.npcData.id==='elder');
+    if(sp&&sp.sickIcon)sp.sickIcon.destroy();
+  }
+  if(gameState.inventory.includes('warehouse_key')){
+    const chest=INTERACTABLES.find(i=>i.id==='chest');
+    if(chest)chest.locked=false;
+  }
+}
+
+// ============ 任务检查 ============
+function checkQuests(){
+  QUESTS.forEach(q=>{
+    if(gameState.completedQuests.includes(q.id))return;
+    if(q.check(gameState)){
+      gameState.completedQuests.push(q.id);
+      gameState.gold+=q.gold;SFX.play('quest');
+      showFloatingText(`任务完成: ${q.name}！+${q.gold}💰`);
+      updateHUD();
+    }
+  });
+  updateQuestPanel();
+}
+
+// ============ UI更新 ============
+function updateHUD(){
+  document.getElementById('hud-gold').textContent=gameState.gold;
+  document.getElementById('hud-quest').textContent=gameState.completedQuests.length+'/'+QUESTS.length;
+  document.getElementById('hud-clues').textContent=gameState.discoveredClues.length;
+}
+function updateInventory(){
+  const bar=document.getElementById('inventory-bar');bar.innerHTML='';
+  for(let i=0;i<6;i++){
+    const slot=document.createElement('div');slot.className='inv-slot';
+    if(gameState.inventory[i]){
+      const item=ITEMS[gameState.inventory[i]];
+      slot.textContent=item?item.icon:'?';slot.title=item?item.name+': '+item.desc:'';
+    }
+    bar.appendChild(slot);
+  }
+}
+function updateQuestPanel(){
+  const list=document.getElementById('quest-list');list.innerHTML='';
+  QUESTS.forEach(q=>{
+    const done=gameState.completedQuests.includes(q.id);
+    const div=document.createElement('div');div.className='quest-item '+(done?'done':'active');
+    div.textContent=(done?'✅':'⬜')+` ${q.name}: ${q.desc}`;
+    list.appendChild(div);
+  });
+}
+function toggleQuestPanel(){const p=document.getElementById('quest-panel');p.style.display=p.style.display==='block'?'none':'block';}
+function toggleApiConfig(){const c=document.getElementById('api-config');c.style.display=c.style.display==='block'?'none':'block';}
+function saveApiConfig(){
+  LLM_API_URL=document.getElementById('api-url').value;
+  LLM_API_KEY=document.getElementById('api-key').value;
+  LLM_MODEL=document.getElementById('api-model').value;
+  toggleApiConfig();
+}
+
+// ============ 胜利画面 ============
+function showVictory(){
+  const scene=game.scene.getScene('Village');
+  const overlay=scene.add.rectangle(W/2,H/2,W,H,0x1a1a2e,0.9).setDepth(100);
+  scene.add.text(W/2,H/2-40,'✨ 诅咒已解除！',{fontSize:'24px',color:'#c8b87a',fontFamily:'Courier New'}).setOrigin(0.5).setDepth(101);
+  scene.add.text(W/2,H/2,'村庄重获光明',{fontSize:'16px',color:'#e0d8c0',fontFamily:'Courier New'}).setOrigin(0.5).setDepth(101);
+  scene.add.text(W/2,H/2+30,`对话次数: ${gameState.questProgress.talked_count||0} | 金币: ${gameState.gold}`,{fontSize:'11px',color:'#8a7a5a',fontFamily:'Courier New'}).setOrigin(0.5).setDepth(101);
+  scene.add.text(W/2,H/2+60,'按 F5 重新开始',{fontSize:'11px',color:'#6a6a5a',fontFamily:'Courier New'}).setOrigin(0.5).setDepth(101);
+}
+
+// ============ 启动 ============
+const config={
+  type:Phaser.AUTO,width:W,height:H,
+  parent:'game-container',
+  pixelArt:true,
+  physics:{default:'arcade',arcade:{debug:false}},
+  scene:VillageScene
+};
+const game=new Phaser.Game(config);
+
+function startGame(){
+  SFX.init();
+  document.getElementById('title-screen').style.display='none';
+  gameStarted=true;
+  const scene=game.scene.getScene('Village');
+  const intro=scene.add.text(W/2,H/2,'你来到了一个被迷雾笼罩的村庄...\n村民们似乎隐藏着什么秘密。\n\n按 WASD 移动 · E 交互 · Tab 任务',{fontSize:'12px',color:'#c8b87a',fontFamily:'Courier New',align:'center',backgroundColor:'rgba(20,18,30,0.8)',padding:{x:16,y:12}}).setOrigin(0.5).setDepth(100);
+  scene.tweens.add({targets:intro,alpha:0,duration:500,delay:4000,onComplete:()=>intro.destroy()});
+}
+
+document.getElementById('dialog-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendDialog();}});
+</script>
+</body>
+</html>
